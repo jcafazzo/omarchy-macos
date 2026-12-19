@@ -128,13 +128,11 @@ On an Apple keyboard, **Cmd** is `Super` and **Option** is `Alt`. On a PC keyboa
 
 ## Quick Start & Install Options
 
-This repository is private, so clone it with an account that has access:
-
 ```bash
-gh repo clone OWNER/omarchy-macos && cd omarchy-macos && ./install.sh
+git clone https://github.com/jcafazzo/omarchy-macos.git && cd omarchy-macos && ./install.sh
 ```
 
-*(Replace `OWNER` with the GitHub account that owns the repo. Without `gh`: `git clone https://github.com/OWNER/omarchy-macos.git`.)*
+*(Or with GitHub CLI: `gh repo clone jcafazzo/omarchy-macos && cd omarchy-macos && ./install.sh`.)*
 
 ### Installer Flags
 
@@ -217,3 +215,11 @@ omarchy-macos/
 └── webapps/
     └── install-webapps.sh     # Optional macOS-style web app launchers (--with-webapps)
 ```
+
+---
+
+## License & Trademarks
+
+- All scripts, configuration files, and C source code in this repository are released under the [MIT License](LICENSE).
+- The [WhiteSur icon theme](https://github.com/vinceliuice/WhiteSur-icon-theme) is installed separately by `icons/setup-icons.sh` under its upstream GPL-3.0 license.
+- Product names, logos, and icons included for web-app and desktop launchers remain the trademarks and property of their respective owners and are provided solely for personal desktop launcher identification.
