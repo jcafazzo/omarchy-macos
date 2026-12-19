@@ -1,26 +1,132 @@
 # omarchy-macos
 
-A portable macOS-like experience pack for **Omarchy Linux** (Hyprland, Lua config).
+A portable, zero-daemon **macOS-like experience pack** for **Omarchy Linux** (Hyprland with Lua configuration).
 
-It adds:
+It brings macOS muscle memory, a fast native C `Cmd+Tab` app switcher, full-color macOS-style icons, and optional Apple/macOS web-app launchers to any Omarchy machine — without installing background services, rebooting, or touching hardware-specific settings.
 
-- **macOS keyboard shortcuts** on the Command (Super) key: Cmd+C/V/X/A (Omarchy built-in), Cmd+Z / Cmd+Shift+Z, Cmd+W, Cmd+Q (Omarchy default), Cmd+T, Cmd+R, Cmd+L, Cmd+F, Cmd+N, Cmd+S, tab switching, word/line cursor movement, zoom, and **Cmd+Shift+3 / 4 / 5** screenshots.
-- **Cmd+Space** opens the app launcher (Spotlight-style); Cmd+Option+Space opens the Omarchy menu.
-- A **native C Cmd+Tab switcher**: a macOS-style most-recently-used visual overlay (GTK4 + gtk4-layer-shell). Releasing Cmd switches. A quick tap-and-release switches immediately without drawing the overlay. Option+Tab moves between workspaces. Cmd+` cycles windows of the same app. No background services.
-- **Full-color macOS icons**: the WhiteSur icon theme plus a small overlay (`WhiteSur-Mac`) with full-color icons for Chrome, Terminal, Spotify, Slack, Zoom, WhatsApp, Telegram, Outlook, RustDesk, Obsidian, and bundled icons for Muse, the iCloud apps, Find My, iMessage, Jellyfin, Scrypted, Antigravity and Grok Bot. An Omarchy theme-set hook keeps the icons after theme changes.
-- Optional **macOS-style web apps** (iCloud Photos/Notes/Reminders and more, iMessage via BlueBubbles web, Telegram, Muse, Scrypted, Antigravity, Jellyfin).
-- Optional **Mac-style trackpad** settings (natural scrolling, two-finger right-click, tap to click, Mac-direction three-finger swipe).
+---
 
-Nothing runs in the background, nothing reboots, and every change is reversible.
+## Visual Overview
+
+### Native C `Cmd+Tab` Visual App Switcher
+
+Hold **Cmd** and press **Tab** (or **Shift+Tab**) to cycle through open windows in **most-recently-used (MRU)** order; release **Cmd** to switch immediately.
+
+![Cmd+Tab Visual App Switcher Preview](docs/preview-switcher.png)
+
+- **Quick tap-and-release (`Cmd+Tab` flick):** switches straight to the previous window without waiting to draw the overlay.
+- **Interactive overlay:** step with `Tab` / `Shift+Tab` / `←` / `→`, click any tile, press `Enter` to commit, or `Esc` to cancel.
+- **Zero background daemons:** nothing stays resident when the switcher is closed.
+
+### Full-Color macOS Icons (`WhiteSur-Mac` Overlay)
+
+Replaces monochrome theme icons in the Dock and app switcher with full-color macOS icons from [WhiteSur](https://github.com/vinceliuice/WhiteSur-icon-theme) plus a bundled overlay (`WhiteSur-Mac`) and an Omarchy `theme-set.d` hook so icons stay full color across Omarchy theme changes.
+
+![Bundled Full-Color Icons Showcase](docs/preview-icons.png)
+
+Standard desktop apps (`Google Chrome`, `Terminal`, `Spotify`, `Slack`, `Zoom`, `WhatsApp`, `Telegram`, `Outlook`, `RustDesk`, `Obsidian`) are mapped directly to WhiteSur's full-color macOS icons, while the bundled overlay provides crisp full-color icons for `Muse` (vector SVG), the iCloud web apps, `Find My`, `iMessage`, `Jellyfin`, `Scrypted`, `Antigravity`, `Gmail`, `Remote Desktop`, `Grok Bot`, and `Grok Build`.
+
+---
+
+## How `Cmd+Tab` Switching Works
+
+To keep normal `Cmd` shortcuts (`Cmd+C`, `Cmd+V`, `Cmd+L`, etc.) instantaneous while still showing a rich GTK4 overlay when needed, the switcher is split into two tiny native C binaries:
+
+```mermaid
+flowchart LR
+    A[Keypress / Release] --> B["~/.local/bin/macos-window-switcher<br/>(tiny non-GTK C dispatcher)"]
+    B -- "commit / cancel<br/>(no overlay open)" --> C["Exit immediately<br/>(&lt; 1 ms)"]
+    B -- "next / prev<br/>(overlay already open)" --> D["Send command over<br/>Unix socket (&lt; 1 ms)"]
+    B -- "next / prev<br/>(new session)" --> E["macos-window-switcher-ui<br/>(GTK4 + gtk4-layer-shell)"]
+    E --> F["Bind Unix socket FIRST<br/>+ query Hyprland IPC (~0.2 ms)"]
+    F -- "commit arrived<br/>during startup" --> G["Focus MRU window<br/>&amp; exit (no flicker)"]
+    F -- "Cmd still held" --> H["Render translucent MRU pill<br/>with cached full-color icons"]
+```
+
+- **`~/.local/bin/macos-window-switcher`** (`switcher/launcher.c`): has **zero GTK dependencies**, so every `Cmd` release finishes in **< 1 ms**.
+- **`~/.local/share/macos-window-switcher/macos-window-switcher-ui`** (`switcher/switcher.c`): links directly against `gtk4` and `gtk4-layer-shell` (no `LD_PRELOAD` wrapper), talks directly to Hyprland's IPC Unix socket (`j/clients`, `j/monitors`, `dispatch focuswindow`), and caches `.desktop` icon lookups by directory `mtime`.
+
+---
+
+## Keyboard Shortcuts Reference
+
+On an Apple keyboard, **Cmd** is `Super` and **Option** is `Alt`. On a PC keyboard, use the `Windows`/`Super` key for **Cmd**.
+
+> **Terminal safety:** Shortcuts that clash with terminal control sequences are handled safely in terminal windows (for example, `Cmd+W` closes the terminal window instead of sending `Ctrl+W`, `Cmd+K` clears the screen via `Ctrl+L`, `Cmd+Backspace` sends `Ctrl+U`, and `Cmd+T`/`Cmd+N` open a new terminal).
+
+### App & Window Switching
+
+| Shortcut | Action |
+| --- | --- |
+| `Cmd + Tab` / `Cmd + Shift + Tab` | Visual MRU app switcher (next / previous window; release `Cmd` to switch) |
+| `Option + Tab` / `Option + Shift + Tab` | Switch to next / previous workspace |
+| `Cmd + \`` / `Cmd + Shift + \`` | Cycle windows of the currently active app (`mac-cycle-same-app`) |
+| `Cmd + Space` | Open Spotlight-style app launcher |
+| `Cmd + Option + Space` | Open Omarchy root menu |
+| `Cmd + H` | Minimize / hide active window |
+| `Cmd + Ctrl + F` | Toggle fullscreen |
+| `Cmd + Option + Esc` | Force quit active app (`mac-force-quit`) |
+| `Cmd + Ctrl + Q` | Lock screen |
+| `Cmd + Ctrl + Space` | Emoji & symbols picker |
+
+### Browser, Tabs & Editing
+
+*(Omarchy already provides `Cmd+C`, `Cmd+V`, `Cmd+X`, `Cmd+A`, and `Cmd+Q` natively.)*
+
+| Shortcut | Action | Terminal behavior |
+| --- | --- | --- |
+| `Cmd + Z` / `Cmd + Shift + Z` | Undo / Redo | Same |
+| `Cmd + Shift + V` | Paste without formatting | Same |
+| `Cmd + T` / `Cmd + Shift + T` | New tab / Reopen closed tab | `Cmd+T` opens new terminal |
+| `Cmd + W` | Close tab | Closes terminal window |
+| `Cmd + N` / `Cmd + Shift + N` | New window / New incognito window | `Cmd+N` opens new terminal |
+| `Cmd + R` / `Cmd + Shift + R` | Reload / Hard reload | No-op (preserves `Ctrl+R`) |
+| `Cmd + L` | Focus address bar | No-op |
+| `Cmd + F` / `Cmd + G` / `Cmd + Shift + G` | Find / Find next / Find previous | No-op |
+| `Cmd + S` / `Cmd + O` / `Cmd + P` | Save / Open / Print | No-op |
+| `Cmd + B` / `Cmd + I` / `Cmd + U` | Bold / Italic / Underline | No-op |
+| `Cmd + K` | Insert link / quick search | Clear screen (`Ctrl+L`) |
+| `Cmd + D` / `Cmd + ,` | Bookmark / Preferences | No-op |
+| `Cmd + [` / `Cmd + ]` | Browser Back / Forward | No-op |
+| `Cmd + Shift + [` / `Cmd + Shift + ]` | Previous / Next tab | No-op |
+| `Cmd + Option + ←` / `Cmd + Option + →` | Previous / Next tab | No-op |
+| `Cmd + Option + I` / `J` / `U` | DevTools / JS Console / View Source | No-op |
+| `Cmd + +` / `Cmd + -` / `Cmd + 0` | Zoom in / Zoom out / Actual size | Same |
+
+### Cursor Movement & Deletion
+
+| Shortcut | Action |
+| --- | --- |
+| `Cmd + ←` / `Cmd + →` | Jump to start / end of line (add `Shift` to select) |
+| `Cmd + ↑` / `Cmd + ↓` | Jump to top / bottom of document (add `Shift` to select) |
+| `Option + ←` / `Option + →` | Jump word left / right (add `Shift` to select) |
+| `Option + Backspace` | Delete previous word |
+| `Cmd + Backspace` | Delete to start of line (`Ctrl+U` in terminals) |
+
+### Screenshots & Screen Recording
+
+| Shortcut | Action |
+| --- | --- |
+| `Cmd + Shift + 3` | Full-screen screenshot (saved + copied to clipboard) |
+| `Cmd + Shift + 4` | Region selection screenshot (saved + copied to clipboard) |
+| `Cmd + Shift + 5` | Screenshot & screen recording menu |
+| `Cmd + Ctrl + Shift + 3` | Full-screen screenshot to clipboard only |
+| `Cmd + Ctrl + Shift + 4` | Region selection screenshot to clipboard only |
+
+---
 
 ## Requirements
 
-- Omarchy Linux with the Lua Hyprland config (`~/.config/hypr/bindings.lua`).
-- Build tools for the switcher: `gcc`, `make`, `pkg-config`, GTK4 and gtk4-layer-shell development files.
-  On Omarchy: `sudo pacman -S --needed base-devel gtk4 gtk4-layer-shell`
-- `git` (only if WhiteSur is not already installed; it is cloned from https://github.com/vinceliuice/WhiteSur-icon-theme).
+- **Omarchy Linux** using the Lua Hyprland config (`~/.config/hypr/bindings.lua`).
+- **Build tools** for compiling the native C switcher: `gcc`, `make`, `pkg-config`, `gtk4`, and `gtk4-layer-shell`.
+  ```bash
+  sudo pacman -S --needed base-devel gtk4 gtk4-layer-shell
+  ```
+- **`git`** (only if WhiteSur is not already installed; cloned from `vinceliuice/WhiteSur-icon-theme`).
 
-## Install
+---
+
+## Quick Start & Install Options
 
 This repository is private, so clone it with an account that has access:
 
@@ -28,62 +134,86 @@ This repository is private, so clone it with an account that has access:
 gh repo clone OWNER/omarchy-macos && cd omarchy-macos && ./install.sh
 ```
 
-(Replace `OWNER` with the GitHub account that owns the repo. Without `gh`: `git clone https://github.com/OWNER/omarchy-macos.git`.)
+*(Replace `OWNER` with the GitHub account that owns the repo. Without `gh`: `git clone https://github.com/OWNER/omarchy-macos.git`.)*
 
-Options:
+### Installer Flags
 
 | Flag | Effect |
 | --- | --- |
-| `--with-webapps` | Also add the optional web-app launchers (existing launchers with the same name are left alone). |
-| `--skip-icons` | Do not install or change the icon theme. |
-| `--with-trackpad` | Also add the optional Mac-style trackpad block to `~/.config/hypr/input.lua`. |
-| `--force` | Continue even if the config already has hand-written macOS shortcuts (they would otherwise be bound twice). |
-| `--no-reload` | Do not run `hyprctl reload` at the end. |
-| `--uninstall` | Same as `./uninstall.sh`. |
+| *(none)* | Installs macOS shortcuts, native C `Cmd+Tab` switcher, helper scripts, and `WhiteSur-Mac` full-color icons + theme hook. |
+| `--with-webapps` | Also installs optional macOS-style web-app launchers (never overwrites existing launchers with the same name). |
+| `--with-trackpad` | Also appends Mac-style trackpad settings (natural scrolling, two-finger right-click, tap-to-click, Mac-direction three-finger workspace swipe) to `~/.config/hypr/input.lua`. |
+| `--skip-icons` | Skip WhiteSur / `WhiteSur-Mac` icon theme installation and GTK/Qt theme updates. |
+| `--force` | Proceed even if `~/.config/hypr/bindings.lua` already has hand-written macOS shortcuts (note: remove old blocks first to avoid duplicate bindings). |
+| `--no-reload` | Skip `hyprctl reload` at the end of installation. |
+| `--uninstall` | Same as running `./uninstall.sh`. |
 
-Web apps for self-hosted services: Jellyfin is only added when you give its address, e.g.
-`JELLYFIN_URL=http://your-server:8096/web/ ./install.sh --with-webapps`. Override Scrypted with `SCRYPTED_URL=...`.
+### Optional Web Apps (`--with-webapps`)
 
-The installer is safe to re-run: it replaces its own marked blocks instead of adding duplicates.
+Adds desktop launchers backed by `omarchy-launch-webapp` for:
+- **Apple iCloud:** Photos, Notes, Reminders, Calendar, Mail, Drive, Pages, Numbers, Keynote, Find My
+- **Messaging & Apps:** iMessage (via [BlueBubbles Web](https://bluebubbles.app/web/)), Telegram, Muse, Antigravity, Scrypted
+- **Self-hosted services (opt-in via env vars):**
+  ```bash
+  JELLYFIN_URL=http://your-server:8096/web/ \
+  SCRYPTED_URL=https://your-scrypted-host/ \
+  ./install.sh --with-webapps
+  ```
+  Jellyfin is skipped unless `JELLYFIN_URL` is provided.
 
-## What it changes
+---
 
-| Location | Change |
-| --- | --- |
-| `~/.config/hypr/bindings.lua` | Appends a block between `-- BEGIN omarchy-macos bindings` and `-- END omarchy-macos bindings`. |
-| `~/.config/hypr/windows.lua` | Appends a comment-only block explaining switch-on-launch workspace rules (no behaviour change by itself). |
-| `~/.config/hypr/input.lua` | Only with `--with-trackpad`: appends a marked trackpad block. |
-| `~/.local/bin/` | `macos-window-switcher`, `mac-cycle-same-app`, `mac-force-quit` |
-| `~/.local/share/macos-window-switcher/` | `macos-window-switcher-ui` |
-| `~/.local/share/icons/WhiteSur-Mac/` | Icon overlay (WhiteSur itself is installed if missing and is kept on uninstall). |
-| `~/.config/omarchy/hooks/theme-set.d/30-macos-icon-theme` | Keeps the icon theme across Omarchy theme changes. |
-| GTK / Qt icon theme | Set to `WhiteSur-Mac` (previous choice remembered). |
+## Safety, Backups & Uninstall
 
-Before changing anything, the installer copies the affected files to
-`~/.local/share/omarchy-macos/backups/<timestamp>/` and writes an `UNDO.md` there.
+- **Idempotent:** Re-running `./install.sh` cleanly replaces its own `-- BEGIN omarchy-macos ... -- END omarchy-macos ...` blocks without duplicating lines.
+- **Automatic backups:** Before modifying anything, `./install.sh` backs up every affected file to:
+  ```
+  ~/.local/share/omarchy-macos/backups/<YYYYMMDD-HHMMSS>/
+  ```
+  along with an `UNDO.md` containing exact restore commands.
+- **Clean uninstall:**
+  ```bash
+  ./uninstall.sh
+  ```
+  Removes only the marked Hyprland blocks, installed binaries, `WhiteSur-Mac` overlay, theme hook, and web apps created by this pack, and restores your previous GTK/Qt icon theme. Backups and the base `WhiteSur` icon theme are preserved.
 
-## Uninstall
+### What This Pack Intentionally Does *Not* Touch
 
-```bash
-./uninstall.sh
-```
+To remain safe and portable across laptops and desktops, this pack never modifies:
+- Monitor resolutions, refresh rates, or HiDPI scaling
+- Battery charge limits, lid-close actions, or power/thermal profiles
+- Font sizes, cursor themes, or window titlebar themes
+- Networking, SSH, Tailscale, remote desktop, or system-level services
 
-This removes only the marked config blocks, the installed binaries, the icon overlay, the hook and the web apps this pack added, and restores the previous icon theme. Backups are kept.
+---
 
-## Notes
+## Repository Layout
 
-- On an Apple keyboard the Command key is Super. On a PC keyboard, use the Windows/Super key.
-- Shortcuts are not applied inside terminals when they would clash with terminal control keys (for example Cmd+W in a terminal closes the window instead of sending Ctrl+W).
-- The pack deliberately does not touch display scaling, monitors, battery, lid, text size or power settings.
-
-## Repository layout
-
-```
-install.sh / uninstall.sh
-hypr/        bindings-macos.lua, windows-macos.lua, input-macos.lua (optional)
-switcher/    launcher.c (dispatcher), switcher.c (GTK4 overlay), Makefile
-bin/         mac-cycle-same-app, mac-force-quit
-icons/       index.theme, setup-icons.sh, scalable/, 256x256/
-hooks/       30-macos-icon-theme
-webapps/     install-webapps.sh
+```text
+omarchy-macos/
+├── install.sh                 # Idempotent installer with automatic backups + UNDO.md
+├── uninstall.sh               # Cleanly reverts all managed blocks, binaries, icons & web apps
+├── docs/
+│   ├── preview-switcher.png   # Visual preview of the Cmd+Tab MRU overlay
+│   └── preview-icons.png      # Showcase of bundled full-color icons
+├── hypr/
+│   ├── bindings-macos.lua     # Marker-bounded macOS keyboard shortcuts
+│   ├── windows-macos.lua      # Switch-on-launch workspace rules template (comments only)
+│   └── input-macos.lua        # Optional Mac-style trackpad block (--with-trackpad)
+├── switcher/
+│   ├── Makefile               # Compiles launcher + GTK4 layer-shell UI
+│   ├── launcher.c             # Non-GTK fast dispatcher (<1 ms commit/cancel/forward)
+│   └── switcher.c             # Native C GTK4 + gtk4-layer-shell MRU overlay
+├── bin/
+│   ├── mac-cycle-same-app     # Cmd+` same-application window cycler
+│   └── mac-force-quit         # Cmd+Option+Esc force-quit helper
+├── icons/
+│   ├── index.theme            # WhiteSur-Mac theme inheriting full-color WhiteSur
+│   ├── setup-icons.sh         # Installs WhiteSur (if missing) + WhiteSur-Mac overlay
+│   ├── scalable/              # Vector icons (e.g. muse.svg)
+│   └── 256x256/               # Bundled full-color PNG icons
+├── hooks/
+│   └── 30-macos-icon-theme    # Omarchy theme-set.d hook to preserve WhiteSur-Mac
+└── webapps/
+    └── install-webapps.sh     # Optional macOS-style web app launchers (--with-webapps)
 ```
