@@ -1,0 +1,12 @@
+-- BEGIN omarchy-macos windows (managed by omarchy-macos install.sh; remove with uninstall.sh)
+-- Switch-on-launch, macOS style: when an app opens a window on another workspace,
+-- Hyprland follows it to that workspace. This is Hyprland's default behaviour;
+-- window rules that assign "workspace = N silent" suppress it.
+--
+-- To pin an app to a workspace AND switch there when it launches, add your own
+-- rule ABOVE this block, without "silent", for example:
+--   o.window({ class = "^google-chrome$", modal = false }, { workspace = "1" })
+-- (Do not match on float=false: Chromium app windows can open floating and then
+-- be tiled, so that matcher would miss them. modal=false skips confirmation
+-- dialogs that share the app class.)
+-- END omarchy-macos windows

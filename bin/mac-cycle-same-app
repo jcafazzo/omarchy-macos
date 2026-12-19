@@ -1,0 +1,20 @@
+#!/bin/bash
+dir="${1:-next}"
+active=$(hyprctl activewindow -j 2>/dev/null)
+addr=$(printf '%s' "$active" | jq -r '.address // empty')
+cls=$(printf '%s' "$active" | jq -r '.class // empty')
+[[ -z "$addr" || -z "$cls" ]] && exit 0
+mapfile -t wins < <(hyprctl clients -j 2>/dev/null | jq -r --arg c "$cls" '[.[] | select(.class == $c and .mapped == true)] | sort_by(.address) | .[].address')
+count=${#wins[@]}
+(( count < 2 )) && exit 0
+idx=-1
+for i in "${!wins[@]}"; do
+  if [[ "${wins[$i]}" == "$addr" ]]; then idx=$i; break; fi
+done
+(( idx < 0 )) && exit 0
+if [[ "$dir" == "prev" ]]; then
+  next_idx=$(( (idx - 1 + count) % count ))
+else
+  next_idx=$(( (idx + 1) % count ))
+fi
+hyprctl dispatch focuswindow "address:${wins[$next_idx]}" >/dev/null

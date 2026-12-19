@@ -1,0 +1,9 @@
+#!/bin/bash
+# omarchy-macos: Omarchy's omarchy-theme-set-gnome resets the GTK icon theme to
+# Adwaita on every theme switch. Re-apply the macOS-style WhiteSur-Mac icons.
+T=WhiteSur-Mac
+[ -f "$HOME/.local/share/icons/$T/index.theme" ] || exit 0
+[ "$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null)" = "'$T'" ] || gsettings set org.gnome.desktop.interface icon-theme "$T"
+Q="$HOME/.config/qtengine/config.json"
+if [ -f "$Q" ] && grep -q '"iconTheme": "Adwaita"' "$Q"; then sed -i 's/"iconTheme": "Adwaita"/"iconTheme": "'"$T"'"/' "$Q"; fi
+exit 0

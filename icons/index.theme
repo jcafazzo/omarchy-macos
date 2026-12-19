@@ -1,0 +1,19 @@
+[Icon Theme]
+Name=WhiteSur-Mac
+Comment=Full-color WhiteSur macOS-style icons with bundled full-color web-app icons
+Inherits=WhiteSur,hicolor,breeze
+Directories=apps/scalable,256x256/apps
+
+[apps/scalable]
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Applications
+
+[256x256/apps]
+Size=256
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications
